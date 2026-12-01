@@ -23,3 +23,11 @@ Benchmark resumes completed `(system, question)` pairs. Before changing code/mod
 Only `out/benchmark.md` and `out/index_costs.json` are submission artifacts under `out/`. Cache, raw experiment JSON, graph files and generated wiki stay ignored. The report identifies AI-assisted inspection separately from learner-confirmed manual assessment.
 
 Token prices used: $0.40 input / $1.60 output per million tokens, from the [OpenAI model documentation](https://developers.openai.com/api/docs/models/gpt-4.1-mini). Local cached responses incur no new API request; estimated costs still replay the original usage. Provider-side cached-input discounts are not separately modeled.
+
+The extra real `follow_links` trace used a stronger controller, with the original algorithm and prompt. It is separate from the 150-case benchmark:
+
+```bash
+python -m tools.navigation_experiment --controller-model gpt-4.1 'Using the link metadata of graph-nexus-basics-map-mode, list all documentation page slugs it links to. Do not infer the link list from mentions in the body.'
+```
+
+This records the exact question, controller/generator models, steps, actions and token counts in ignored `out/navigation-trace.json`. It does not alter `.env` or benchmark rows. The default mini controller's early sufficiency decision is retained as an observed limitation.

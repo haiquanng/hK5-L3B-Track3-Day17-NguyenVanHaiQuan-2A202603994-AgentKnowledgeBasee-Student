@@ -16,9 +16,9 @@
 - [x] Part 4: notes, duplicates and compilation; run wiki tests; commit.
 - [x] Part 5: deterministic, LLM, derived and optional similar edges; run graph construction tests; commit.
 - [x] Parts 6–7: GraphRAG and metrics; run the entire offline suite; commit (20/20 supplied tests).
-- [ ] Run small API experiments, full indexes and all 150 benchmark cases.
-- [ ] Collect checkpoint evidence and bootstrap confidence intervals; report actual results and remaining human review; commit.
-- [ ] Verify submission artifacts, secret exclusion, untouched tests/questions and commit trailers.
+- [x] Run small API experiments, full indexes and all 150 benchmark cases (110 indexed pages, 22 topics, 0 benchmark errors).
+- [x] Collect checkpoint evidence and bootstrap confidence intervals; report actual results and remaining human review.
+- [x] Verify submission artifacts, secret exclusion from the branch history, untouched tests/questions and commit trailers.
 
 ## Review ledger
 
@@ -29,3 +29,13 @@ Ruling: the review's two minor findings were promoted because malformed numeric 
 Ruling: use the shared content cache for rebuilding notes/triples instead of trusting model-agnostic intermediate files. This preserves full index cost accounting after smoke tests and permits safe prompt/model changes; every rebuild still reparses all cached responses.
 
 The review did not assess live build completeness, answer quality or optional embeddings. Live artifacts and answer evidence are checked separately below; embeddings are not enabled in this run. No further independent re-review is required after the reproductions passed.
+
+## Final evidence and handoff
+
+- 20 course tests plus 9 supplemental regression checks passed. No files under `tests/` or `data/questions.json` changed.
+- Full benchmark: 150 unique system/question pairs, 25 per system, 0 runtime errors. Accuracy: closed_book 38%, flat 96%, agentic 96%, wiki 82%, graph 90%, hybrid 96%.
+- Both complete index cost records are present; corpus has 110 pages. Wiki: 22 topics; graph: 1,451 nodes / 4,148 edges.
+- The default controller did not naturally use follow_links. A separately labeled experiment with `gpt-4.1` and the original algorithm/prompt produced search → open_page → follow_links → answer. Its rows were never mixed with the benchmark.
+- The five-answer inspection in REPORT.md was performed with AI assistance; the learner must verify and take responsibility for the analysis before individual submission.
+- The key was moved out of the tracked example into ignored `.env`. Current tracked files and reachable commit history of main/origin/main do not contain the current key. No co-author trailer was added.
+- Ruling: preserve the user's GitHub remote and make local commits only. The personal repository's current name differs from SUBMISSION.md; renaming/publishing remains a user-facing submission step, rather than an unrequested remote mutation.

@@ -10,7 +10,7 @@ import time
 
 import networkx as nx
 
-from kb import benchmark, chunking, compile_wiki, config, graph_rag, llm
+from kb import agentic_rag, benchmark, chunking, compile_wiki, config, graph_rag, llm
 
 
 def test_only_bare_fence_closes_code():
@@ -102,3 +102,19 @@ def test_report_uses_recorded_model(monkeypatch, tmp_path):
     benchmark.RESULTS.write_text(json.dumps(row) + "\n")
     text = benchmark.report()
     assert "recorded-model" in text and "different-model" not in text
+
+
+def test_agentic_follow_links_branch(monkeypatch):
+    verdicts = iter([
+        {"sufficient": False, "missing": "links", "action": "follow_links", "arg": "start"},
+        {"sufficient": True, "missing": "", "action": "answer", "arg": ""},
+    ])
+    monkeypatch.setattr(agentic_rag, "judge", lambda *args: next(verdicts))
+    monkeypatch.setattr(agentic_rag, "tool_search", lambda *args: [{"id": "start#0", "slug": "start", "text": "Start"}])
+    monkeypatch.setattr(agentic_rag, "_pages", lambda: {
+        "start": {"slug": "start", "links": ["target"]}, "target": {"title": "Target"}})
+    monkeypatch.setattr(agentic_rag, "generate", lambda question, context: context)
+    result = agentic_rag.answer("Which pages are linked?")
+    assert result["steps"] == 2 and result["trace"][0]["action"] == "follow_links"
+    assert result["trace"][0]["added"] == ["start#links"]
+    assert "target: Target" in result["answer"]
