@@ -114,15 +114,17 @@ def approx_tokens(text: str) -> int:
 # --------------------------------------------------------------------------- cache
 def _load_cache() -> dict[str, dict]:
     global _cache
-    if _cache is None:
-        _cache = {}
-        if _CACHE_FILE.exists():
-            for line in _CACHE_FILE.read_text().splitlines():
-                try:
-                    row = json.loads(line)
-                    _cache[row["key"]] = row
-                except (json.JSONDecodeError, KeyError):
-                    continue
+    with _lock:
+        if _cache is None:
+            loaded = {}
+            if _CACHE_FILE.exists():
+                for line in _CACHE_FILE.read_text().splitlines():
+                    try:
+                        row = json.loads(line)
+                        loaded[row["key"]] = row
+                    except (json.JSONDecodeError, KeyError):
+                        continue
+            _cache = loaded
     return _cache
 
 

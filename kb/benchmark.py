@@ -76,7 +76,7 @@ def judge(q: dict, answer: str) -> dict:
         value = float(verdict.get("score", 0))
         if not math.isfinite(value):
             value = 0.0
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, OverflowError):
         value = 0.0
     score = min((0.0, 0.5, 1.0), key=lambda allowed: abs(value - allowed))
     return {"score": score, "reason": str(verdict.get("reason") or "Invalid or missing judge response.")}
@@ -171,9 +171,13 @@ def report() -> str:
         by_sys[r["system"]].append(r)
     order = [s for s in ["closed_book", "flat", "agentic", "wiki", "graph", "hybrid"] if s in by_sys]
     types = sorted({r["type"] for r in latest.values()})
+    models = sorted({r.get("model_strong", "unknown (not recorded)") for r in latest.values()})
+    model_label = ", ".join(f"`{model}`" for model in models)
+    if len(models) > 1:
+        model_label += " (MIXED: rerun consistently before comparing)"
     lines = ["# Benchmark results", "",
-             f"{len({r['id'] for r in latest.values()})} questions · generator = MODEL_STRONG "
-             f"(`{config.MODEL_STRONG}`) · judge = same model, judge cost excluded", "",
+             f"{len({r['id'] for r in latest.values()})} questions · recorded generator = "
+             f"{model_label} · judge = same model, judge cost excluded", "",
              _price_line(latest.values()), "",
              "| system | accuracy | gold-page recall | latency (s) | LLM calls | tokens in / out | cost / q (USD) | errors |",
              "|---|---|---|---|---|---|---|---|"]

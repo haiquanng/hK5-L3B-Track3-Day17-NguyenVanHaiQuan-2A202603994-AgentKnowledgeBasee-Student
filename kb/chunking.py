@@ -20,6 +20,26 @@ _HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
 _FENCE = re.compile(r"^```")
 
 
+def _fence_after(line: str, active: str | None) -> str | None:
+    if active:
+        closing = r"[ \t]{0,3}" + re.escape(active[0]) + "{" + str(len(active)) + r",}[ \t]*"
+        return None if re.fullmatch(closing, line) else active
+    marker = re.match(r"^[ \t]{0,3}(`{3,}|~{3,})", line)
+    return marker.group(1) if marker else None
+
+
+def _plain_pieces(text: str, limit: int) -> list[str]:
+    pieces = []
+    while len(text) > limit:
+        cut = max(text.rfind("\n", 0, limit + 1), text.rfind(" ", 0, limit + 1))
+        cut = cut if cut > 0 else limit
+        pieces.append(text[:cut].strip())
+        text = text[cut:].lstrip()
+    if text:
+        pieces.append(text)
+    return pieces
+
+
 def fixed_chunks(page: dict, size: int = 1200, overlap: int = 200) -> list[dict]:
     """Naive baseline: cut the page body every `size` characters with `overlap`."""
     body = page["markdown"]
@@ -55,21 +75,25 @@ def heading_chunks(page: dict, max_chars: int = 2000) -> list[dict]:
         # Paragraphs are atomic; a fenced block stays atomic even if it exceeds the limit.
         blocks, block, active_fence = [], [], None
         for line in section:
-            marker = re.match(r"^\s{0,3}(`{3,}|~{3,})", line)
-            if marker:
-                mark = marker.group(1)
-                if active_fence is None:
-                    active_fence = mark
-                elif mark[0] == active_fence[0] and len(mark) >= len(active_fence):
-                    active_fence = None
+            before = active_fence
+            active_fence = _fence_after(line, active_fence)
+            if before is None and active_fence is not None and block:
+                blocks.extend(_plain_pieces("\n".join(block).strip(), max_chars))
+                block = []
+            if before is not None and active_fence is None:
+                block.append(line)
+                blocks.append("\n".join(block).strip())
+                block = []
+                continue
             if not line.strip() and active_fence is None:
                 if block:
-                    blocks.append("\n".join(block).strip())
+                    blocks.extend(_plain_pieces("\n".join(block).strip(), max_chars))
                     block = []
             else:
                 block.append(line)
         if block:
-            blocks.append("\n".join(block).strip())
+            text = "\n".join(block).strip()
+            blocks.extend([text] if active_fence else _plain_pieces(text, max_chars))
         body = ""
         for block_text in blocks:
             if body and len(body) + len(block_text) + 2 > max_chars:
@@ -80,13 +104,9 @@ def heading_chunks(page: dict, max_chars: int = 2000) -> list[dict]:
             out.append(_chunk(page, len(out), breadcrumb, breadcrumb + "\n\n" + body))
 
     for line in page["markdown"].splitlines():
-        marker = re.match(r"^\s{0,3}(`{3,}|~{3,})", line)
-        if marker:
-            mark = marker.group(1)
-            if fence is None:
-                fence = mark
-            elif mark[0] == fence[0] and len(mark) >= len(fence):
-                fence = None
+        before = fence
+        fence = _fence_after(line, fence)
+        if before is not None or fence is not None:
             section.append(line)
             continue
         heading = _HEADING.match(line) if fence is None else None

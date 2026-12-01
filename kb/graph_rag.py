@@ -44,7 +44,7 @@ def seeds(question: str, g=None, k_pages: int = 3) -> list[str]:
       2. the pages of the top-`k_pages` BM25 chunks for the question ("page:<slug>").
     """
     g = graph() if g is None else g
-    normalized = canon(question)
+    normalized = re.sub(r"\s+", " ", re.sub(r"\(\s*\)", "", question).replace("`", "")).lower()
     matches = []
     for node, data in g.nodes(data=True):
         if data.get("type") in {"Page", "Section", "Object"}:
@@ -139,9 +139,9 @@ def answer(question: str, hops: int = 2, hybrid: bool = False) -> dict:
     nodes, edges = expand(g, start, hops)
     context, pages = textualize(g, question, nodes, edges)
     if hybrid:
-        extra = [c for c in get_retriever().search(question, 4) if c["slug"] not in pages]
+        extra = [c for c in get_retriever().search(question, 4) if f"[{c['slug']}] {c['text']}" not in context]
         context += "\n\n" + "\n\n".join(f"[{c['slug']}] {c['text']}" for c in extra)
-        pages += list(dict.fromkeys(c["slug"] for c in extra))
+        pages = list(dict.fromkeys([*pages, *(c["slug"] for c in extra)]))
     return {"answer": generate(question, context), "pages": pages, "seeds": start[:10],
             "subgraph": {"nodes": len(nodes), "edges": len(edges)},
             "context_tokens": llm.approx_tokens(context)}
