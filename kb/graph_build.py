@@ -20,6 +20,7 @@ import argparse
 import json
 import re
 from collections import Counter, defaultdict
+from itertools import combinations
 
 import networkx as nx
 
@@ -82,8 +83,29 @@ def deterministic_layer(g: nx.MultiDiGraph, pages: list[dict]) -> None:
     Edge attributes: relation, layer="deterministic", source=<page slug or "api">.
     Only add NEXT / LINKS_TO edges to pages that exist in `pages`.
     """
-    # Part 5 — TODO: nodes + IN_SECTION, NEXT, LINKS_TO, MENTIONS, MEMBER_OF
-    raise NotImplementedError("TODO(Part 5): nodes + IN_SECTION, NEXT, LINKS_TO, MENTIONS, MEMBER_OF")
+    known = {p["slug"] for p in pages}
+    for page in pages:
+        slug, section = page["slug"], page.get("section", "")
+        node = f"page:{slug}"
+        g.add_node(node, type="Page", label=page["title"], title=page["title"], section=section)
+        g.add_node(f"section:{section}", type="Section", label=section)
+        g.add_edge(node, f"section:{section}", relation="IN_SECTION", layer="deterministic", source=slug)
+    for page in pages:
+        slug, node = page["slug"], f"page:{page['slug']}"
+        for relation, targets in (("NEXT", [page.get("next")]), ("LINKS_TO", page.get("links", []))):
+            for target in dict.fromkeys(targets):
+                if target in known:
+                    g.add_edge(node, f"page:{target}", relation=relation, layer="deterministic", source=slug)
+        for symbol in dict.fromkeys(page.get("symbols", [])):
+            sym = f"sym:{symbol}"
+            g.add_node(sym, type="Symbol", label=symbol)
+            g.add_edge(node, sym, relation="MENTIONS", layer="deterministic", source=slug)
+            if "." in symbol:
+                owner = symbol.rsplit(".", 1)[0]
+                obj = f"obj:{owner}"
+                g.add_node(obj, type="Object", label=owner)
+                if not g.has_edge(sym, obj):
+                    g.add_edge(sym, obj, relation="MEMBER_OF", layer="deterministic", source="api")
 
 
 # ------------------------------------------------------------------ (b) layer
@@ -91,32 +113,41 @@ def extract_triples(page: dict) -> list[dict]:
     """Call the strong model with EXTRACT_SYSTEM on one page and return only VALID triples:
     relation in RELATIONS, non-empty head/tail, evidence_ok(...) True. Unknown types become
     "Feature". Add "source": page slug to every triple."""
-    # Part 5 — TODO: prompt, parse a JSON array, validate against the ontology + evidence
-    raise NotImplementedError("TODO(Part 5): prompt, parse a JSON array, validate against the ontology + evidence")
+    prompt = f"Title: {page['title']}\nSource: {page['slug']}\n\n{page['markdown']}"
+    candidates = llm.parse_json(llm.chat(prompt, system=EXTRACT_SYSTEM, tier="strong", max_tokens=3000), default=[])
+    stats = {"candidates": 0, "ontology_rejected": 0, "evidence_rejected": 0, "accepted": 0}
+    valid = []
+    for item in candidates if isinstance(candidates, list) else []:
+        stats["candidates"] += 1
+        if (not isinstance(item, dict) or not isinstance(item.get("relation"), str)
+                or item["relation"] not in RELATIONS
+                or any(not isinstance(item.get(k), str) or not item[k].strip() for k in ("head", "tail"))):
+            stats["ontology_rejected"] += 1
+            continue
+        if not isinstance(item.get("evidence"), str) or not evidence_ok(item["evidence"], page["markdown"]):
+            stats["evidence_rejected"] += 1
+            continue
+        triple = {k: item[k].strip() for k in ("head", "tail", "relation", "evidence")}
+        for key in ("head_type", "tail_type"):
+            triple[key] = item.get(key) if item.get(key) in ENTITY_TYPES else "Feature"
+        valid.append({**triple, "source": page["slug"]})
+    stats["accepted"] = len(valid)
+    # Per-page files avoid shared writes from extraction worker threads.
+    audit = config.OUT / "extraction_audit"
+    audit.mkdir(exist_ok=True)
+    safe_slug = re.sub(r"[^a-zA-Z0-9_-]", "_", page["slug"])
+    (audit / f"{safe_slug}.json").write_text(json.dumps(stats))
+    return valid
 
 
 def llm_layer(g: nx.MultiDiGraph, pages: list[dict]) -> list[dict]:
-    cached: dict[str, list] = {}
-    if TRIPLE_FILE.exists():
-        for line in TRIPLE_FILE.read_text().splitlines():
-            row = json.loads(line)
-            cached.setdefault(row["source"], []).append(row)
-        done = set(json.loads((config.OUT / "triples_done.json").read_text())) \
-            if (config.OUT / "triples_done.json").exists() else set(cached)
-    else:
-        done = set()
-    todo = [p for p in pages if p["slug"] not in done]
-    if todo:
-        print(f"  extracting triples from {len(todo)} pages with {config.WORKERS} workers ...")
-        with TRIPLE_FILE.open("a") as f:
-            for page, triples in zip(todo, llm.imap(extract_triples, todo)):
-                cached[page["slug"]] = triples
-                done.add(page["slug"])
-                for t in triples:
-                    f.write(json.dumps(t, ensure_ascii=False) + "\n")
-        (config.OUT / "triples_done.json").write_text(json.dumps(sorted(done)))
+    # The LLM content cache resumes completed requests and replays their usage.
+    # Re-validating it avoids stale model/prompt results and partial indexing costs.
+    print(f"  extracting or replaying triples for {len(pages)} pages with {config.WORKERS} workers ...")
+    triples = [t for batch in llm.imap(extract_triples, pages) for t in batch]
+    TRIPLE_FILE.write_text("".join(json.dumps(t, ensure_ascii=False) + "\n" for t in triples))
+    (config.OUT / "triples_done.json").write_text(json.dumps(sorted(p["slug"] for p in pages)))
     symbols = {canon(d["label"]): n for n, d in g.nodes(data=True) if d.get("type") == "Symbol"}
-    triples = [t for p in pages for t in cached.get(p["slug"], [])]
     for t in triples:
         ids = []
         for name, typ in ((t["head"], t["head_type"]), (t["tail"], t["tail_type"])):
@@ -138,8 +169,31 @@ def derived_layer(g: nx.MultiDiGraph, min_shared: int = 2) -> None:
         neighbours; attribute weight = number shared.
     Use layer="derived".
     """
-    # Part 5 — TODO: MENTIONED_IN from llm edges, RELATED from shared neighbours
-    raise NotImplementedError("TODO(Part 5): MENTIONED_IN from llm edges, RELATED from shared neighbours")
+    mentions = set()
+    for u, v, data in list(g.edges(data=True)):
+        page = f"page:{data.get('source', '')}"
+        if data.get("layer") == "llm" and page in g:
+            mentions.update(((u, page), (v, page)))
+    for entity, page in sorted(mentions):
+        g.add_edge(entity, page, relation="MENTIONED_IN", layer="derived", source=page[5:])
+    entity_pages = _entity_pages(g)
+    shared = Counter()
+    for pages_for_entity in entity_pages.values():
+        shared.update(combinations(sorted(pages_for_entity), 2))
+    for (a, b), weight in sorted(shared.items()):
+        if weight >= min_shared:
+            for u, v in ((a, b), (b, a)):
+                g.add_edge(u, v, relation="RELATED", layer="derived", weight=weight, source=u[5:])
+
+
+def _entity_pages(g) -> dict[str, set[str]]:
+    found = defaultdict(set)
+    for u, v, data in g.edges(data=True):
+        if data.get("relation") == "MENTIONS" and g.nodes[u].get("type") == "Page":
+            found[v].add(u)
+        elif data.get("relation") == "MENTIONED_IN" and g.nodes[v].get("type") == "Page":
+            found[u].add(v)
+    return found
 
 
 # --------------------------------------------------------- stretch: similar layer
@@ -153,8 +207,19 @@ def similar_layer(g: nx.MultiDiGraph, min_jaccard: float = 0.5, min_pages: int =
     Returns the number of similar pairs (each pair adds two edges).
     Only runs with `python -m kb.graph_build --similar`, so the default graph stays unchanged.
     """
-    # Part 5 — TODO: (stretch) Jaccard of the page sets of same-type concepts
-    raise NotImplementedError("TODO(Part 5): (stretch) Jaccard of the page sets of same-type concepts")
+    membership = _entity_pages(g)
+    eligible = sorted(n for n, pages in membership.items() if len(pages) >= min_pages)
+    count = 0
+    for a, b in combinations(eligible, 2):
+        if g.nodes[a].get("type") != g.nodes[b].get("type"):
+            continue
+        union = membership[a] | membership[b]
+        weight = len(membership[a] & membership[b]) / len(union) if union else 0.0
+        if weight >= min_jaccard:
+            for u, v in ((a, b), (b, a)):
+                g.add_edge(u, v, relation="SIMILAR_TO", layer="similar", weight=round(weight, 2), source="similar")
+            count += 1
+    return count
 
 
 # ------------------------------------------------------------------- build

@@ -101,14 +101,12 @@ def page_notes(page: dict) -> dict:
 
 
 def enrich(pages: list[dict]) -> dict[str, dict]:
-    cached = json.loads(NOTES_FILE.read_text()) if NOTES_FILE.exists() else {}
-    todo = [p for p in pages if p["slug"] not in cached]
-    if todo:
-        print(f"  enriching {len(todo)} pages with {config.WORKERS} workers ...")
-        for page, notes in zip(todo, llm.pmap(page_notes, todo)):
-            cached[page["slug"]] = notes
-        NOTES_FILE.write_text(json.dumps(cached, indent=1, ensure_ascii=False))
-    return {p["slug"]: cached[p["slug"]] for p in pages}
+    # Replay the content-addressed LLM cache so costs include the entire index,
+    # including pages already processed during a smoke test or interrupted build.
+    print(f"  enriching or replaying {len(pages)} pages with {config.WORKERS} workers ...")
+    notes = dict(zip((p["slug"] for p in pages), llm.pmap(page_notes, pages)))
+    NOTES_FILE.write_text(json.dumps(notes, indent=1, ensure_ascii=False))
+    return notes
 
 
 # -------------------------------------------------------------------- 2. dedup
