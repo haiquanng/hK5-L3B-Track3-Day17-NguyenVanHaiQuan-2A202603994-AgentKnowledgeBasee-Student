@@ -256,7 +256,8 @@ def chat(prompt: str, system: str = "You are a helpful assistant.", tier: str = 
             if attempt == 3 or provider == "stub":
                 raise
             wait = 2 ** attempt * 3
-            print(f"  [llm] {type(exc).__name__}: {str(exc)[:120]} -> retry in {wait}s")
+            # Provider exceptions can contain credentials or request payloads.
+            print(f"  [llm] {type(exc).__name__} -> retry in {wait}s")
             time.sleep(wait)
     sec = time.time() - t0
     u.seconds += sec

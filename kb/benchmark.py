@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import time
 from collections import defaultdict
 
@@ -43,8 +44,8 @@ def load_questions() -> list[dict]:
 def page_recall(pages: list[str], gold: list[str]) -> float | None:
     """Fraction of gold pages that appear in `pages`. None when there are no gold pages
     (unanswerable questions), so they do not distort the average."""
-    # Part 7 — TODO: recall over gold pages, None for empty gold
-    raise NotImplementedError("TODO(Part 7): recall over gold pages, None for empty gold")
+    expected = set(gold)
+    return len(set(pages) & expected) / len(expected) if expected else None
 
 
 JUDGE_SYSTEM = """You grade answers about a software SDK against a reference answer.
@@ -64,8 +65,21 @@ def judge(q: dict, answer: str) -> dict:
     """LLM-as-judge on the strong tier. Returns {"score": float in {0, 0.5, 1}, "reason": str}.
     Shortcut without an LLM call: for an unanswerable question, an answer containing ABSTAIN
     scores 1. Clamp anything unexpected to the nearest allowed value."""
-    # Part 7 — TODO: abstention shortcut, prompt, parse, clamp
-    raise NotImplementedError("TODO(Part 7): abstention shortcut, prompt, parse, clamp")
+    if q.get("type") == "unanswerable" and ABSTAIN in answer.lower():
+        return {"score": 1.0, "reason": "Answer explicitly abstains on an undocumented question."}
+    prompt = (f"Question: {q['question']}\nReference answer: {q['expected']}\n\n"
+              f"Candidate answer:\n{answer}")
+    verdict = llm.parse_json(llm.chat(prompt, system=JUDGE_SYSTEM, tier="strong", max_tokens=400), default={})
+    if not isinstance(verdict, dict):
+        verdict = {}
+    try:
+        value = float(verdict.get("score", 0))
+        if not math.isfinite(value):
+            value = 0.0
+    except (ValueError, TypeError):
+        value = 0.0
+    score = min((0.0, 0.5, 1.0), key=lambda allowed: abs(value - allowed))
+    return {"score": score, "reason": str(verdict.get("reason") or "Invalid or missing judge response.")}
 
 
 # --------------------------------------------------------------------------- run
@@ -92,6 +106,8 @@ def run_one(system: str, fn, q: dict) -> dict:
             # prices the cost was computed with rather than whatever .env holds at report time.
             "price": {t: list(config.PRICE[t]) for t, (tin, tout) in u.by_tier.items() if tin or tout},
             "steps": out.get("steps"),
+            "trace": out.get("trace"), "subgraph": out.get("subgraph"),
+            "provider": config.LLM_PROVIDER, "model_strong": config.MODEL_STRONG, "model_fast": config.MODEL_FAST,
             "context_tokens": out.get("context_tokens")}
 
 
