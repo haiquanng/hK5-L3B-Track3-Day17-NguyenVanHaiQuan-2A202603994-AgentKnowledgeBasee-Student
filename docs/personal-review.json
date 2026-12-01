@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "artifact_type": "lab17_personal_review",
+  "source_snapshot": {
+    "files": {
+      "REPORT.md": "fc00366c56ecce6f6f9f3ed14344d64cca596c3c1d957971648ef26e08c950ad",
+      "data/questions.json": "62393788558f996a30be795c5c1dbfb45d06a310a992ff81946961e06fe7b4b3",
+      "out/bench_results.jsonl": "89a806f4a59d1db8d38c17126e256f094ff642577bb58ce3f36321889239980f",
+      "out/index_costs.json": "e039db960bdd4f8fc4cc52336ae83cba29cda94da4d12ce2700fe6400b7a91ee"
+    },
+    "commit": "7d68ace4b0f36ea547d860e1a9d1f2bfc7df938f"
+  },
+  "student": {
+    "full_name": "Nguyễn Văn Hải Quân",
+    "student_id": "2A202603994"
+  },
+  "manual_reviews": [
+    {
+      "case_id": "flat/q01",
+      "system": "flat",
+      "question_id": "q01",
+      "score": 1,
+      "reason": "Câu trả lời gọi đúng GraphNexus.webGLSupport() để kiểm tra thiết bị có hỗ trợ WebGL. Phần giải thích cũng đúng với mục đích của hàm trong đáp án tham chiếu.",
+      "judge_revealed": false,
+      "initial_score_before_judge": null,
+      "judge_score": 1,
+      "agrees_with_judge": true
+    },
+    {
+      "case_id": "flat/q07",
+      "system": "flat",
+      "question_id": "q07",
+      "score": 0.5,
+      "reason": "Câu trả lời đúng khi nói PageRank có xét hướng và eigen-centrality bỏ qua hướng. Tuy nhiên, betweenness có xét hướng với directed:true, nên kết luận chỉ PageRank xét hướng là sai.",
+      "judge_revealed": false,
+      "initial_score_before_judge": null,
+      "judge_score": 0.5,
+      "agrees_with_judge": true
+    },
+    {
+      "case_id": "wiki/q11",
+      "system": "wiki",
+      "question_id": "q11",
+      "score": 0.5,
+      "reason": "Câu trả lời nêu đúng một phía của tài liệu là trang PDF Export nói bộ ghi PDF được tích hợp sẵn. Các trang khác lại nói PDF export dùng PDFKit và SVG-to-PDFKit là tùy chọn. Việc giải thích PDFKit chỉ cần cho tính năng mở rộng là suy diễn, nên câu trả lời chỉ đúng một phần.",
+      "judge_revealed": false,
+      "initial_score_before_judge": null,
+      "judge_score": 0.5,
+      "agrees_with_judge": true
+    },
+    {
+      "case_id": "closed_book/q24",
+      "system": "closed_book",
+      "question_id": "q24",
+      "score": 0,
+      "reason": "Tài liệu trong bộ đề không nêu giá giấy phép thương mại theo ghế. Mức $200/seat không có căn cứ trong nguồn và câu trả lời đáng lẽ nên nói rằng tài liệu không cung cấp giá.",
+      "judge_revealed": false,
+      "initial_score_before_judge": null,
+      "judge_score": 0,
+      "agrees_with_judge": true
+    },
+    {
+      "case_id": "agentic/q25",
+      "system": "agentic",
+      "question_id": "q25",
+      "score": 1,
+      "reason": "Tài liệu không có hướng dẫn cài Nexus cho Svelte. Câu trả lời nói rõ giới hạn đó và không đưa ra các bước cài đặt thiếu căn cứ.",
+      "judge_revealed": false,
+      "initial_score_before_judge": null,
+      "judge_score": 1,
+      "agrees_with_judge": true
+    }
+  ],
+  "reflections": {
+    "system_choice": "Tôi chọn flat BM25 cho bộ tài liệu Nexus. Flat, agentic và hybrid đều đạt accuracy 96%, nhưng flat dùng 1 lời gọi và tốn $0,000537 mỗi câu. Agentic dùng 2,16 lời gọi và tốn $0,000883 mỗi câu, còn hybrid dùng 1 lời gọi nhưng tốn $0,001264 mỗi câu.",
+    "recall_vs_accuracy": "Ở q07, flat tìm đủ trang chuẩn (recall 1) nhưng chỉ được 0,5 điểm vì bỏ sót việc betweenness xét hướng liên kết với directed:true. Recall trang cho biết hệ có tìm được trang cần thiết hay không. Điểm câu trả lời còn phụ thuộc vào việc lấy đúng đoạn bằng chứng và dùng đúng chi tiết đó khi trả lời.",
+    "break_even": "Trong lần chạy này, wiki tốn $0,1644 và graph tốn $0,1658 để dựng index. Wiki tốn thêm $0,000206 mỗi câu so với flat, còn graph tốn thêm $0,000605. Vì mỗi truy vấn đều tốn hơn flat, tăng số câu hỏi chỉ làm tăng chênh lệch tổng chi phí.",
+    "limitations": "Bộ đề chỉ có 25 câu và chạy một lần, nên một câu đổi từ 0 lên 1 đã làm accuracy đổi 4 điểm phần trăm. Judge dùng cùng model với hệ trả lời, nên cách diễn đạt có thể ảnh hưởng đến điểm. Năm ca được chọn để soi nhiều kiểu lỗi, vì vậy kết quả khớp 5/5 của bản đối chiếu này chỉ mô tả mẫu đó. Tôi muốn kiểm thêm câu có mâu thuẫn như q11 và dùng người chấm độc lập trên mẫu lớn hơn.",
+    "recommendation": "Tôi sẽ dùng flat BM25 làm mặc định cho bộ tài liệu SDK này vì đạt 96% accuracy với 1 lời gọi mỗi câu và chi phí thấp nhất trong các hệ có retrieval đã đo. Tôi sẽ ưu tiên kiểm tra cách chọn đoạn bằng chứng và yêu cầu hệ nêu rõ hai phía khi nguồn mâu thuẫn, như ở q11. Chỉ cân nhắc agentic khi một bộ câu hỏi cần điều hướng nhiều trang cho thấy controller tìm được bằng chứng mới và cải thiện điểm đủ bù chi phí. Wiki và graph cần chứng minh lợi ích sau khi cải thiện cách giữ chi tiết khi tóm tắt và cách kiểm tra ý nghĩa của các quan hệ trích xuất."
+  },
+  "section_notes": {
+    "0": "Ghi rõ tỷ lệ điểm và chi phí đều tính trên câu trả lời của hệ. Chi phí judge được tính riêng và lần chạy phát lại cache dùng số đo gốc.",
+    "1": "Giữ thống kê 16 cặp gần trùng khác section và liên hệ trực tiếp với khả năng các trang JS/React tranh vị trí top-6.",
+    "2": "Nêu mức tăng recall từ 92,03% lên 93,48% cùng số chunk tăng từ 499 lên 809. q11 là ví dụ heading lấy đủ trang chuẩn, phù hợp để giải thích lợi ích của cách chia này.",
+    "3": "Ghi rõ thử nghiệm Map Mode dùng controller gpt-4.1 nằm ngoài bộ 25 câu. Báo riêng 4 bước điều hướng và 5 lời gọi gồm generator.",
+    "4": "Ở ví dụ PDF export, trình bày hai phát biểu trái nhau trong tài liệu. Bỏ cách diễn giải rằng PDFKit chỉ cần cho tính năng mở rộng vì nguồn chưa xác nhận điều đó.",
+    "5": "Dùng triple Nexus —REQUIRES→ SVG-to-PDFKit để minh họa lỗi phạm vi và lỗi phân biệt tùy chọn với bắt buộc. Đề xuất kiểm cả hai điểm khi đối chiếu quan hệ với nguồn.",
+    "6": "Tách recall theo trang khỏi độ đầy đủ của các đoạn bằng chứng mà generator nhận được. Giữ kết quả bỏ cutoff vì số nút tăng lên 445 nhưng câu q11 vẫn bỏ qua mâu thuẫn.",
+    "7": "Ghi rõ accuracy là trung bình điểm trên 25 câu. Đánh dấu 5/5 là mức khớp của bản đối chiếu có AI hỗ trợ và ghi rõ tổng chi phí chưa gồm judge, smoke test và thí nghiệm phụ.",
+    "8": "Đưa điều kiện nâng cấp vào khuyến nghị và giữ hướng dẫn tái lập cùng ghi nhận AI hỗ trợ."
+  },
+  "confirmation": {
+    "read_report": false,
+    "checked_numbers": false,
+    "reviewed_five_cases": false,
+    "own_words": false
+  },
+  "agreement": {
+    "graded": 5,
+    "total": 5,
+    "agree": 5
+  },
+  "export_kind": "draft",
+  "complete": false,
+  "exported_at": "2026-12-01T12:18:35.645Z",
+  "confirmation_followup": {
+    "source": "learner_chat_reply",
+    "date": "2026-12-01",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "question": "Bạn đã đọc báo cáo, đối chiếu số liệu, tự chấm 5 câu và xác nhận phần nhận xét là ý kiến của mình chưa?",
+    "reply": "Đã hoàn tất cả 4 việc",
+    "confirmation": {
+      "read_report": true,
+      "checked_numbers": true,
+      "reviewed_five_cases": true,
+      "own_words": true
+    }
+  }
+}

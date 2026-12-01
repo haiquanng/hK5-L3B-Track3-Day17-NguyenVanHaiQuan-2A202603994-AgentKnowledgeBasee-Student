@@ -45,6 +45,8 @@ Form tự lưu nháp khi trình duyệt cho phép. **Tải bản nháp** dùng �
 
 JSON ghi phiên bản định dạng, mã băm của nguồn dữ liệu, điểm và lý do, điểm trước khi mở judge, nhận xét, góp ý từng mục và xác nhận của người điền. Mã băm giúp tránh ghép nhận xét với một lần chạy khác. Khi cập nhật báo cáo cần giữ ghi nhận AI hỗ trợ và tính lại mức đồng ý từ điểm người học đã chấm.
 
+Lần rà soát ngày 01/12/2026 được lưu trong [personal-review.json](personal-review.json). File giữ nguyên nội dung và trạng thái bản nháp lúc xuất; mục `confirmation_followup` ghi xác nhận đủ cả bốn việc mà học viên gửi sau đó trong cuộc trò chuyện. `REPORT.md` đã cập nhật theo nội dung này. `REVIEW.html` vẫn giữ bản báo cáo trước khi nhận phản hồi, tại commit `7d68ace`, để tiếp tục mở được JSON đã xuất từ form đó.
+
 Tạo lại HTML sau khi thay đổi báo cáo hoặc benchmark (cần có `out/bench_results.jsonl` tại máy):
 
 ```bash
