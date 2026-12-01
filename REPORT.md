@@ -1,6 +1,7 @@
 # Báo cáo Lab Day 17 — Agent Knowledge Base
 
-**Họ tên:** NguyenVanHaiQuan · **MSSV:** 2A202603994 · **Ngày chạy:** 01/12/2026.  
+**Họ tên:** Nguyễn Văn Hải Quân · **MSSV:** 2A202603994 · **Ngày chạy:** 01/12/2026.
+
 **Cấu hình:** OpenAI; `MODEL_STRONG=MODEL_FAST=gpt-4.1-mini`; 4 workers; BM25, không embedding. **Nguồn:** lần chạy thực trên máy này, 150/150 trường hợp, 0 lỗi. Code và bản phân tích này được AI hỗ trợ thực hiện theo yêu cầu; học viên cần đọc, xác nhận và tự chịu trách nhiệm trước khi nộp. Phần đối chiếu bên dưới không được coi là đã có người học kiểm tra tay.
 
 ## 0. Đọc repo và phương pháp
