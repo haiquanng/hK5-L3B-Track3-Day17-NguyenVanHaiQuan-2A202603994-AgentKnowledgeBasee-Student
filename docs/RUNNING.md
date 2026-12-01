@@ -31,3 +31,31 @@ python -m tools.navigation_experiment --controller-model gpt-4.1 'Using the link
 ```
 
 This records the exact question, controller/generator models, steps, actions and token counts in ignored `out/navigation-trace.json`. It does not alter `.env` or benchmark rows. The default mini controller's early sufficiency decision is retained as an observed limitation.
+
+## Rà soát cá nhân bằng HTML
+
+Mở `REVIEW.html` ở thư mục gốc bằng Chrome, Safari hoặc Firefox. File chạy độc lập, không cần server, mạng hay API key. Nó chứa bản sao báo cáo, bảng benchmark, 5 câu trả lời và các trang nguồn liên quan từ lần chạy đã lưu.
+
+1. Đọc báo cáo, đối chiếu số liệu và ghi góp ý ở từng mục nếu cần.
+2. Tự chọn điểm và giải thích cho 5 trường hợp. Điểm của judge chỉ mở sau khi bạn chấm và ghi lý do.
+3. Điền 5 nhận xét bằng lời của bạn, kiểm tra các ô xác nhận rồi chọn **Tải JSON xác nhận**.
+4. Gửi file `lab17-review-2A202603994.json` vào cuộc trò chuyện để cập nhật `REPORT.md` theo nội dung bạn điền. Xuất JSON chưa tự sửa báo cáo.
+
+Form tự lưu nháp khi trình duyệt cho phép. **Tải bản nháp** dùng được cả khi chưa điền đủ; mục **Nhập JSON để làm tiếp** khôi phục file đã tải. Nên tải nháp trước khi đổi máy, di chuyển file HTML hoặc xóa dữ liệu trình duyệt. Điểm và nhận xét cá nhân ban đầu đều để trống.
+
+JSON ghi phiên bản định dạng, mã băm của nguồn dữ liệu, điểm và lý do, điểm trước khi mở judge, nhận xét, góp ý từng mục và xác nhận của người điền. Mã băm giúp tránh ghép nhận xét với một lần chạy khác. Khi cập nhật báo cáo cần giữ ghi nhận AI hỗ trợ và tính lại mức đồng ý từ điểm người học đã chấm.
+
+Tạo lại HTML sau khi thay đổi báo cáo hoặc benchmark (cần có `out/bench_results.jsonl` tại máy):
+
+```bash
+python -m tools.build_review_form
+```
+
+Kiểm tra chức năng form bằng Chrome; dữ liệu giả và thư viện kiểm tra ở thư mục `out/` bị Git bỏ qua:
+
+```bash
+npm install --prefix out/review-qa --no-package-lock --ignore-scripts puppeteer-core
+node tools/check_review_form.mjs
+```
+
+Đặt `CHROME_PATH` nếu Chrome ở vị trí khác. Các kiểm tra dùng hồ sơ trình duyệt riêng, không điền vào nháp của học viên.
